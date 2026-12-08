@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends
 from core.access import allow
 from core.db import transaction
-from domain import pad_checkout, pressure_review, seat_inventory as inv, static_maps
+from domain import pad_checkout, pressure_review, retest, seat_inventory as inv, static_maps
 
 router=APIRouter(tags=["Boat seat pad static fittings"])
 
@@ -44,7 +44,7 @@ def fitting(code:inv.Code,_user=Depends(allow())):
         row=inv.load(conn,code)
         ledger=conn.execute("SELECT * FROM pad_loans WHERE fitting=%s",(code,)).fetchone()
         return {"fitting":row,"maps":static_maps.tests(conn,code),"projection":pressure_review.scores(conn,code),
-                "loan":ledger}
+                "loan":ledger,"retest_cases":retest.list_for_fitting(conn,code)}
 
 
 @router.post("/fittings/{code}/maps",status_code=201)
@@ -62,7 +62,7 @@ def estimate(code:inv.Code,_user=Depends(allow("operator","admin"))):
 @router.post("/fittings/{code}/loan",status_code=201)
 def loan(code:inv.Code,data:pad_checkout.LoanInput,user=Depends(allow("admin"))):
     with transaction() as conn:
-        return pad_checkout.signature(conn,inv.load(conn,code,lock=True,phase="assessed"),data,user["username"])
+        return pad_checkout.signature(conn,inv.load(conn,code,lock=True),data,user["username"])
 
 
 @router.post("/fittings/{code}/return")

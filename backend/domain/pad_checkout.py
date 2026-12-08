@@ -14,6 +14,11 @@ class ReturnInput(BaseModel):
 
 def signature(conn,row,data,actor):
     code=row["code"]
+    existing=conn.execute("SELECT * FROM pad_loans WHERE fitting=%s",(code,)).fetchone()
+    if existing is not None:
+        # Retry / late sign-off for the same physical fitting must keep the
+        # original loan order instead of minting a duplicate.
+        return existing
     evidence=static_maps.tests(conn,code)
     scores=pressure_review.scores(conn,code)
     if len(evidence)!=2 or len(scores)!=2 or any(
